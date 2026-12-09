@@ -1,8 +1,8 @@
 class Dcc < Formula
   desc "Claude Code with full permissions inside an isolated Docker container"
   homepage "https://github.com/hejdujir/docker-claude-code"
-  url "https://github.com/hejdujir/docker-claude-code/archive/refs/tags/v0.1.8.tar.gz"
-  sha256 "f766d3de5583dd310c0618cdf8d39a2cfccb634246de11b0cb864b93a19990f0"
+  url "https://github.com/hejdujir/docker-claude-code/archive/refs/tags/v0.1.9.tar.gz"
+  sha256 "e6153f692d5ac9aad5c333bee1e79014f98f942c24d5ebb0fd4c210d11467b78"
   license "Apache-2.0"
   head "https://github.com/hejdujir/docker-claude-code.git", branch: "main"
 
