@@ -1015,7 +1015,24 @@ cmd_claude_update() {
         ensure_up
     else
         # Snapshot: update in place, then re-bake the snapshot under the same tag.
-        compose exec -T --user dev claude npm install -g @anthropic-ai/claude-code@latest >/dev/null
+        # npm exits 0 even when the platform-native binary failed to download,
+        # so check that claude actually runs before offering to bake it.
+        # An interrupted install also leaves npm's temp dir (.claude-code-XXXX)
+        # behind, and every later 'npm install' then fails with ENOTEMPTY – so
+        # clear it first, plus the install itself whenever claude doesn't start.
+        local i
+        for i in 1 2 3; do
+            compose exec -T --user dev claude bash -c '
+                d="$(npm root -g)/@anthropic-ai"
+                rm -rf "$d"/.claude-code-*
+                claude --version >/dev/null 2>&1 || rm -rf "$d/claude-code" "$(npm prefix -g)/bin/claude"
+            '
+            compose exec -T --user dev claude npm install -g @anthropic-ai/claude-code@latest >/dev/null \
+                && compose exec -T --user dev claude claude --version >/dev/null 2>&1 && break
+            [ "$i" -lt 3 ] || die "Claude Code install is incomplete after 3 attempts – snapshot left untouched; run 'dcc claude-update' again"
+            warn "Claude Code install incomplete (attempt $i), retrying..."
+            sleep 5
+        done
         read -r -p "Bake the update into snapshot $IMAGE? Without it, it's lost on the next recreate. [y/N] " a
         case "$a" in
             [yY]*) docker commit "$PROJECT" "$IMAGE" >/dev/null; ok "snapshot $IMAGE updated" ;;
@@ -1024,7 +1041,8 @@ cmd_claude_update() {
     fi
 
     new="$(compose exec -T --user dev claude claude --version 2>/dev/null | awk '{print $1}')"
-    ok "Claude Code ${new:-?}"
+    [ -n "$new" ] || die "Claude Code doesn't start after the update – run 'dcc claude-update' again"
+    ok "Claude Code $new"
     [ "$IMAGE" = "$BASE_IMAGE" ] && printf '%s\n' "${c_dim}  Other instances on $BASE_IMAGE pick it up on their next 'dcc restart'${c_0}"
     return 0
 }

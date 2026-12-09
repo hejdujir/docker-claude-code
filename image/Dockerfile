@@ -57,8 +57,21 @@ ENV PATH=/opt/npm-global/bin:$PATH
 
 # Bumped by `dcc claude-update` to rebuild just this layer, not the whole image
 ARG CLAUDE_CACHEBUST=0
+# npm silently drops the platform-native binary when its download fails and
+# still exits 0, so verify `claude --version` and retry a few times before failing.
+# Before a retry, clear the broken install and npm's leftover temp dir – without
+# that, the next 'npm install' fails with ENOTEMPTY.
 RUN mkdir -p /opt/npm-global \
-  && npm install -g @anthropic-ai/claude-code@latest \
+  && for i in 1 2 3; do \
+       npm install -g @anthropic-ai/claude-code@latest \
+         && claude --version && break; \
+       echo "Claude Code install incomplete (attempt $i), retrying..." >&2; \
+       rm -rf /opt/npm-global/lib/node_modules/@anthropic-ai/claude-code \
+              /opt/npm-global/lib/node_modules/@anthropic-ai/.claude-code-* \
+              /opt/npm-global/bin/claude; \
+       sleep 5; \
+     done \
+  && claude --version \
   && npm cache clean --force
 
 # Without this, .claude.json (OAuth account) would end up outside the mounted home
